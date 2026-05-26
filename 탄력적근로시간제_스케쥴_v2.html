@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>탄력적근로시간제 스케쥴</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/gh/moonspam/NanumSquare@2.0/nanumsquare.css" rel="stylesheet">
+<style>
+:root {
+  /* LG 컬러 시스템 — LG Red(버건디)·LG Gray·LG Black (LG Gold 제외: 환경설정 준수) */
+  --bg: #f4f1f2;            /* 버건디 계열 쿨그레이 배경 */
+  --surface: #ffffff;
+  --surface2: #efeaec;
+  --border: #e2dadd;
+  --border2: #c4b8bc;
+  --text: #1a1414;          /* LG Black K100 */
+  --text2: #6b6b6b;         /* LG Gray K70 (R107 G107 B107) */
+  --text3: #a09ea1;         /* LG Gray 877C — 비활성·placeholder */
+  --accent: #a50034;        /* LG Red — PANTONE 207C (R165 G0 B52) */
+  --green: #1f7a4d;
+  --green-bg: #e6f4ed;
+  --green-border: #a8d8c0;
+  --amber: #9a6700;
+  --amber-bg: #fdf2dc;
+  --amber-border: #f0cf80;
+  --red: #c0392b;           /* 위반 — 관습색(LG Red 버건디와 톤 구분) */
+  --red-bg: #fdeceb;
+  --red-border: #f0aaa4;
+  --blue: #a50034;          /* 간주 시각표시 — 버건디로 통일 */
+  --blue-bg: #f7e9ee;       /* 버건디 연한 배경 */
+  --zone-a-bg: #efeaec; --zone-a-text: #6b6b6b;
+  --zone-b-bg: #f7e9ee; --zone-b-text: #a50034;
+  --zone-c-bg: #eae6e7; --zone-c-text: #1a1414;
+  --radius: 8px;
+  --radius-lg: 8px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'NanumSquare', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.5;
+}
+
+/* ── 헤더 ── */
+.header {
+  background: var(--accent);
+  color: #fff;
+  padding: 20px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  border-bottom: 2px solid #333;
+}
+.header-title { font-size: 15px; font-weight: 700; letter-spacing: 0.02em; }
+.header-sub { font-size: 11px; opacity: 0.6; font-family: 'IBM Plex Mono', monospace; margin-top: 2px; }
+.header-right { display: flex; gap: 24px; }
+.hstat { text-align: center; }
+.hstat-val { font-size: 20px; font-weight: 700; font-family: 'IBM Plex Mono', monospace; }
+.hstat-label { font-size: 10px; opacity: 0.6; margin-top: 1px; }
+.hstat-val.warn { color: #ffcc44; }
+.hstat-val.danger { color: #ff6666; }
+
+/* 헤더 툴팁 */
+.hstat { position: relative; cursor: default; }
+.hstat-tooltip {
+  display: none;
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 230px;
+  background: #2a2a28;
+  color: #e8e6e0;
+  font-size: 11px;
+  line-height: 1.6;
+  padding: 10px 13px;
+  border-radius: 8px;
+  border: 1px solid #444;
+  z-index: 200;
+  white-space: normal;
+  font-family: 'NanumSquare', sans-serif;
+  font-weight: 400;
+  pointer-events: none;
+}
+.hstat-tooltip::before {
+  content: '';
+  position: absolute;
+  top: -6px; right: 16px;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-bottom: 6px solid #444;
+}
+.hstat:hover .hstat-tooltip { display: block; }
+
+/* ── 레이아웃 ── */
+.main { max-width: 1000px; margin: 0 auto; padding: 28px 24px; transition: max-width .2s; }
+/* 전체 구간 뷰: 표가 노트북 화면폭을 충분히 활용하도록 확대 */
+.main.main-wide { max-width: 1680px; }
+
+/* ── 안내 패널 ── */
+.info-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+}
+.info-item { font-size: 11px; color: var(--text2); line-height: 1.6; }
+.info-item b { color: var(--text); font-weight: 700; display: block; margin-bottom: 2px; font-size: 11px; }
+
+/* ── 탭 네비 ── */
+.nav-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 8px 10px;
+}
+.nav-btn {
+  width: 30px; height: 30px;
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 16px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.15s;
+}
+.nav-btn:hover { background: var(--surface2); }
+.nav-btn:disabled { opacity: 0.25; cursor: default; }
+.tabs-scroll { display: flex; gap: 4px; overflow-x: auto; flex: 1; scrollbar-width: none; padding: 1px 0; }
+.tabs-scroll::-webkit-scrollbar { display: none; }
+.wtab {
+  min-width: 46px; height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text2);
+  font-size: 11px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 500;
+  cursor: pointer;
+  position: relative;
+  flex-shrink: 0;
+  padding: 0 6px;
+  transition: all 0.15s;
+}
+.wtab:hover { background: var(--surface2); color: var(--text); }
+.wtab.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.tdot {
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  position: absolute;
+  top: 3px; right: 3px;
+}
+.tdot-ok { background: #4a9f4a; }
+.tdot-warn { background: #d4a017; }
+.tdot-low, .tdot-high { background: #d94f4f; }
+
+/* ── 주차 카드 ── */
+.week-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.wcard-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 20px;
+  background: var(--accent);
+  color: #fff;
+}
+.wh-left { display: flex; align-items: center; gap: 10px; }
+.wh-title { font-size: 18px; font-weight: 700; font-family: 'IBM Plex Mono', monospace; }
+.zbadge {
+  font-size: 11px; padding: 3px 10px;
+  border-radius: 20px; font-weight: 700; letter-spacing: 0.04em;
+}
+.za { background: var(--zone-a-bg); color: var(--zone-a-text); }
+.zb { background: var(--zone-b-bg); color: var(--zone-b-text); }
+.zc { background: var(--zone-c-bg); color: var(--zone-c-text); }
+.wh-right { font-size: 12px; opacity: 0.75; font-family: 'IBM Plex Mono', monospace; }
+.wh-right b { color: #fff; opacity: 1; font-weight: 700; }
+
+/* ── 요일 그리드 ── */
+.days-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  padding: 16px 20px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.dcol {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: box-shadow 0.15s;
+}
+.dcol:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+.dcol.hol { background: var(--surface2); }
+.dhead {
+  padding: 6px 4px 5px;
+  text-align: center;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface2);
+}
+.dcol.hol .dhead { background: #eae8e0; }
+.dname { font-size: 12px; font-weight: 700; }
+.ddate { font-size: 10px; color: var(--text3); margin-top: 1px; font-family: 'IBM Plex Mono', monospace; }
+.dbody { padding: 6px 4px; display: flex; flex-direction: column; gap: 5px; }
+.dbody select {
+  width: 100%; font-size: 10px; padding: 3px 2px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: 'NanumSquare', sans-serif;
+  cursor: pointer;
+}
+.dbody select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.dbody input[type=number] {
+  width: 100%; font-size: 13px; padding: 5px 4px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: center;
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 500;
+}
+.dbody input[type=number]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.dbody input:disabled {
+  background: var(--surface2);
+  color: var(--text3);
+  cursor: not-allowed;
+}
+
+/* ── 반차/반반차 의무이행 완료 표시 (D안: 요일칸 강조 + 입력칸 보조표기) ── */
+.dcol.fulfilled {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 1px var(--blue) inset;
+}
+.dcol.fulfilled .dhead {
+  background: var(--blue-bg);
+  position: relative;
+}
+.dcol.fulfilled .dhead::after {
+  content: '의무충족';
+  position: absolute;
+  top: 3px; right: 3px;
+  font-size: 8px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--blue);
+  padding: 1px 4px;
+  border-radius: 4px;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+}
+.deemed-note {
+  font-size: 9px;
+  color: var(--blue);
+  font-family: 'IBM Plex Mono', monospace;
+  text-align: center;
+  margin-top: 2px;
+  line-height: 1.3;
+}
+
+/* ── 카드 하단 ── */
+.wcard-foot { padding: 14px 20px 16px; display: flex; flex-direction: column; gap: 10px; }
+.foot-top { display: flex; align-items: center; gap: 14px; }
+.prog-wrap { flex: 1; }
+.prog-labels {
+  display: flex; justify-content: space-between;
+  font-size: 11px; color: var(--text3);
+  font-family: 'IBM Plex Mono', monospace;
+  margin-bottom: 5px;
+}
+.prog-track {
+  height: 8px;
+  background: var(--surface2);
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.prog-fill {
+  height: 100%; border-radius: 3px;
+  transition: width 0.3s ease, background 0.3s;
+}
+.total-box { text-align: right; flex-shrink: 0; min-width: 72px; }
+.total-num { font-size: 20px; font-weight: 700; font-family: 'IBM Plex Mono', monospace; }
+.total-adj { font-size: 11px; color: var(--text3); margin-top: 1px; }
+
+/* 추가 가능 시간 */
+.avail-box {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 9px 14px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  border: 1px solid;
+}
+.avail-positive { background: var(--green-bg); color: var(--green); border-color: var(--green-border); }
+.avail-zero { background: var(--surface2); color: var(--text2); border-color: var(--border); }
+.avail-over { background: var(--red-bg); color: var(--red); border-color: var(--red-border); }
+.avail-label { font-size: 12px; }
+.avail-num { font-size: 15px; font-weight: 700; font-family: 'IBM Plex Mono', monospace; }
+
+/* ── 검증 버튼 ── */
+.validate-btn {
+  display: block; width: 100%;
+  padding: 12px;
+  font-size: 14px; font-weight: 700;
+  font-family: 'NanumSquare', sans-serif;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+  margin-bottom: 12px;
+  letter-spacing: 0.02em;
+  transition: all 0.15s;
+}
+.validate-btn:hover { background: #333; border-color: #333; }
+.validate-btn:active { transform: scale(0.99); }
+
+/* ── 결과 박스 ── */
+.result-box {
+  border-radius: var(--radius-lg);
+  padding: 14px 18px;
+  font-size: 13px;
+  line-height: 1.8;
+  display: none;
+  margin-bottom: 12px;
+  border: 1px solid;
+  animation: slideIn 0.2s ease;
+}
+@keyframes slideIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+.result-box.show { display: block; }
+.r-ok { background: var(--green-bg); color: var(--green); border-color: var(--green-border); }
+.r-warn { background: var(--amber-bg); color: var(--amber); border-color: var(--amber-border); }
+.r-err { background: var(--red-bg); color: var(--red); border-color: var(--red-border); }
+.r-title { font-size: 14px; font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+.r-item { padding: 2px 0; display: flex; align-items: flex-start; gap: 6px; }
+.r-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; margin-top: 6px; }
+
+/* ── 범례 ── */
+.legend {
+  display: flex; flex-wrap: wrap; gap: 12px;
+  font-size: 11px; color: var(--text2);
+  margin-bottom: 20px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.leg-item { display: flex; align-items: center; gap: 5px; }
+.leg-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+@media (max-width: 600px) {
+  .header { padding: 14px 16px; }
+  .header-right { gap: 14px; }
+  .main { padding: 16px 12px; }
+  .info-panel { grid-template-columns: 1fr; }
+  .days-grid { gap: 4px; padding: 10px 12px; }
+  .dname { font-size: 10px; }
+  .dbody select { font-size: 9px; }
+}
+
+/* ── 뷰 전환 토글 ── */
+.header-center { display:flex; align-items:center; justify-content:center; flex:1; }
+.view-toggle { display:flex; background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius-lg); padding:3px; gap:2px; }
+.view-toggle .vtb {
+  font-family:inherit; font-size:12px; font-weight:600; color:var(--text2);
+  background:transparent; border:none; padding:7px 16px; border-radius:6px; cursor:pointer;
+  transition:all .15s;
+}
+.view-toggle .vtb:hover { color:var(--text); }
+.view-toggle .vtb.active { background:var(--accent); color:#fff; }
+
+/* ── 전체 구간 그리드 ── */
+.all-toolbar { display:flex; align-items:center; gap:14px; margin-bottom:14px; flex-wrap:wrap; }
+.allval-btn { width:auto; padding:10px 20px; }
+.all-hint { font-size:11px; color:var(--text3); line-height:1.6; }
+.all-summary { display:none; margin-bottom:14px; }
+.all-summary.show { display:block; }
+.all-summary .sum-head {
+  background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:14px 18px; display:flex; flex-wrap:wrap; align-items:center; gap:18px;
+}
+.all-summary .sum-stat { display:flex; align-items:baseline; gap:6px; font-size:13px; }
+.all-summary .sum-stat b { font-family:'IBM Plex Mono',monospace; font-size:18px; font-weight:700; }
+.all-summary .sum-ok b { color:var(--green); }
+.all-summary .sum-warn b { color:var(--amber); }
+.all-summary .sum-err b { color:var(--red); }
+.all-summary .sum-label { color:var(--text2); }
+.all-summary .sum-issues {
+  margin-top:10px; background:var(--surface); border:1px solid var(--border);
+  border-left:3px solid var(--amber); border-radius:var(--radius);
+  padding:12px 16px; font-size:11.5px; color:var(--text2); line-height:1.7;
+}
+.all-summary .sum-issues b { color:var(--text); }
+.all-summary .sum-issues .si-week { font-family:'IBM Plex Mono',monospace; font-weight:700; color:var(--accent); }
+.all-summary .sum-allok {
+  margin-top:10px; background:var(--green-bg); border:1px solid var(--green-border);
+  border-radius:var(--radius); padding:12px 16px; font-size:12px; color:var(--green); font-weight:700;
+}
+.all-grid-wrap { overflow-x:auto; border:1px solid var(--border); border-radius:var(--radius-lg); background:var(--surface); }
+.all-grid { border-collapse:separate; border-spacing:0; width:100%; font-size:11px; min-width:1100px; }
+.all-grid th, .all-grid td { border:1px solid var(--border); padding:4px 6px; text-align:center; vertical-align:middle; }
+.all-grid thead th {
+  background:var(--accent); color:#fff; font-weight:700; font-size:10px;
+  position:sticky; top:0; z-index:2; padding:8px 6px;
+}
+/* 검증 열(마지막 칸) 우측 고정 — 가로 스크롤해도 항상 보임 */
+.all-grid th:last-child, .all-grid td:last-child {
+  position:sticky; right:0; z-index:1;
+  background:var(--surface); box-shadow:-2px 0 4px rgba(0,0,0,0.06);
+}
+.all-grid thead th:last-child { z-index:3; background:var(--accent); }
+.all-grid tr.row-ok td:last-child { background:#f4f9f4; }
+.all-grid tr.row-low td:last-child, .all-grid tr.row-warn td:last-child { background:#fcf6e8; }
+.all-grid tr.row-high td:last-child { background:#fbeded; }
+.all-grid .ag-wk { font-family:'IBM Plex Mono',monospace; font-weight:700; background:var(--surface2); white-space:nowrap; }
+.all-grid .ag-zone { font-weight:700; }
+.all-grid .ag-mm { font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--text2); white-space:nowrap; }
+.all-grid td.ag-day { padding:2px; min-width:78px; }
+.all-grid td.ag-day.hol { background:#faf6f6; }
+.all-grid td.ag-day.fulfilled { background:var(--blue-bg); box-shadow:0 0 0 1px var(--blue) inset; }
+.all-grid .ag-day select {
+  width:100%; font-family:inherit; font-size:9px; padding:2px 1px; border:1px solid var(--border);
+  border-radius:4px; background:var(--surface); color:var(--text); margin-bottom:1px;
+}
+.all-grid .ag-day input {
+  width:100%; font-family:'IBM Plex Mono',monospace; font-size:10px; padding:2px 1px; text-align:center;
+  border:1px solid var(--border); border-radius:4px; background:var(--surface); color:var(--text);
+}
+.all-grid .ag-day input:disabled { background:var(--surface2); color:var(--text3); }
+.all-grid .ag-day .ag-note { font-size:8px; color:var(--blue); font-family:'IBM Plex Mono',monospace; line-height:1.2; margin-top:1px; }
+.all-grid .ag-date { font-size:8px; color:var(--text3); font-family:'IBM Plex Mono',monospace; line-height:1.2; }
+.all-grid .ag-sum { font-family:'IBM Plex Mono',monospace; font-weight:700; white-space:nowrap; }
+.all-grid .ag-st { font-weight:700; font-size:10px; white-space:nowrap; }
+.all-grid .ag-st.empty { color:var(--text3); }
+.all-grid .ag-st.pending { color:var(--text2); }
+.all-grid .ag-st.ok { color:#2d7a2d; }
+.all-grid .ag-st.low, .all-grid .ag-st.warn { color:#7a5500; }
+.all-grid .ag-st.high { color:var(--red); }
+.all-grid .ag-valbtn {
+  font-family:inherit; font-size:10px; font-weight:700; color:#fff; background:var(--accent);
+  border:none; padding:5px 10px; border-radius:5px; cursor:pointer; white-space:nowrap;
+}
+.all-grid .ag-valbtn:hover { opacity:.88; }
+.all-grid tr.row-ok td.ag-day { background:#f4f9f4; }
+.all-grid tr.row-low td.ag-day, .all-grid tr.row-warn td.ag-day { background:#fcf6e8; }
+.all-grid tr.row-high td.ag-day { background:#fbeded; }
+.all-grid tr.row-ok td.ag-day.fulfilled,
+.all-grid tr.row-low td.ag-day.fulfilled,
+.all-grid tr.row-warn td.ag-day.fulfilled,
+.all-grid tr.row-high td.ag-day.fulfilled { background:var(--blue-bg); }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div>
+    <div class="header-title">탄력적근로시간제 근무 스케쥴</div>
+    <div class="header-sub">W21 – W46 &nbsp;|&nbsp; 2026</div>
+  </div>
+  <div class="header-center">
+    <div class="view-toggle">
+      <button class="vtb active" id="vt-all" data-view="all">전체 구간</button>
+      <button class="vtb" id="vt-week" data-view="week">주차별</button>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="hstat">
+      <div class="hstat-val" id="h-done">0</div>
+      <div class="hstat-label">입력완료 /26</div>
+      <div class="hstat-tooltip">검증 버튼을 눌러 완료한 주차 수입니다.</div>
+    </div>
+    <div class="hstat">
+      <div class="hstat-val warn" id="h-warn">0</div>
+      <div class="hstat-label">⚠ 경고 주차</div>
+      <div class="hstat-tooltip">
+        <b style="color:#ffcc44">경고</b>란 아래 두 가지 경우입니다.<br>
+        ① 주간 Min 시간 미달<br>
+        &nbsp;&nbsp;→ 회사가 정한 주간 최소 근무시간을 충족하지 못한 경우 (실근로 + 간주시간 합산 기준)<br>
+        ② 일별 시수 부족<br>
+        &nbsp;&nbsp;→ 출근 코드인데 1일 9h 미만인 경우 (특근(전일)·특근(반일)은 제외)
+      </div>
+    </div>
+    <div class="hstat">
+      <div class="hstat-val danger" id="h-err">0</div>
+      <div class="hstat-label">✕ 위반 주차</div>
+      <div class="hstat-tooltip">
+        <b style="color:#ff6666">위반</b>이란 주간 Max 시간 초과입니다.<br>
+        → 법정 근로시간 한도를 초과할 가능성이 있는 경우<br>
+        → 실근로시간만 기준으로 판단 (연차·기타 간주시간 제외)
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="main">
+
+  <div class="info-panel">
+    <div class="info-item">
+      <b>Min 산정 (실근로 + 간주)</b>
+      간주시간은 <b>그날 약정근무시간(duty)</b> 기준으로 산정합니다.<br>
+      · 연차·기타(전일): 그날 약정시간 전부 간주<br>
+      · 연차·기타(반일): 실근로 4.5h + (약정−4.5) 간주<br>
+      · 연차(반반일): 실근로 (약정−2) + 2h 간주
+    </div>
+    <div class="info-item">
+      <b>Max 판단 · 추가 가능 시간</b>
+      실근로시간만 적용<br>연차·기타 간주시간 제외
+    </div>
+    <div class="info-item">
+      <b>일별 최소 시수</b>
+      출근 코드: <b>1일 9h 이상</b> (구간 무관 일괄)<br>
+      특근(전일)·특근(반일): 제외<br>
+      <span style="color:var(--text3);font-size:10px">※ 스케쥴표상 일별 약정시간과 별개로, 주간 합계 충족이 핵심</span>
+    </div>
+  </div>
+
+  <!-- 경고/위반 정의 각주 -->
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px 18px;margin-bottom:20px;display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+    <div style="font-size:11px;color:var(--text2);line-height:1.7;border-left:3px solid #d4a017;padding-left:12px;">
+      <b style="color:#7a5500;font-size:11px;display:block;margin-bottom:3px;">⚠ 경고란?</b>
+      다음 두 가지 경우에 경고가 표시됩니다.<br>
+      <b>① 주간 Min 시간 미달</b> — 회사가 설정한 주간 최소 근무시간을 충족하지 못한 경우입니다. 실근로시간에 연차·기타 간주시간을 합산하여 판단합니다.<br>
+      <b>② 일별 시수 부족</b> — <b>출근</b> 코드인데 1일 9h 미만인 요일이 있는 경우입니다. 특근(전일)·특근(반일)은 공휴일·토·일 근무이므로 일별 9h 기준에서 제외됩니다.
+    </div>
+    <div style="font-size:11px;color:var(--text2);line-height:1.7;border-left:3px solid #d94f4f;padding-left:12px;">
+      <b style="color:var(--red);font-size:11px;display:block;margin-bottom:3px;">✕ 위반이란?</b>
+      주간 Max 시간을 초과한 경우에 위반이 표시됩니다.<br>
+      탄력적근로시간제 단위기간 내 법정 근로시간 한도를 초과할 가능성이 있음을 의미합니다. <b>실근로시간만을 기준으로 판단</b>하며, 연차·기타 코드의 간주시간은 포함하지 않습니다.<br>
+      위반 주차가 있을 경우 반드시 스케쥴을 조정해 주세요.
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="leg-item"><div class="leg-dot" style="background:#d94f4f"></div>빨간색: 공휴일·일요일 (휴일/특근만)</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#4477cc"></div>파란색: 토요일 (휴일/특근만)</div>
+    <div class="leg-item"><div class="leg-dot" style="background:var(--text)"></div>검은색: 평일 (출근/연차/기타만)</div>
+    <div class="leg-item"><span class="zbadge za" style="font-size:10px">구간 A</span> Min 27~45h</div>
+    <div class="leg-item"><span class="zbadge zb" style="font-size:10px">구간 B</span> Min 40~47h</div>
+    <div class="leg-item"><span class="zbadge zc" style="font-size:10px">구간 C</span> Min 40~50h</div>
+    <div class="leg-item" style="color:var(--text3)">출근 일별 9h↑ (특근 제외)</div>
+  </div>
+
+  <div class="nav-wrap" id="view-week" style="display:none">
+    <button class="nav-btn" id="nav-prev">‹</button>
+    <div class="tabs-scroll" id="week-tabs"></div>
+    <button class="nav-btn" id="nav-next">›</button>
+  </div>
+
+  <div id="week-view-body" style="display:none">
+    <div id="result-box" class="result-box"></div>
+    <button class="validate-btn" id="validate-btn">✓ 이 주차 검증하기</button>
+    <div class="week-card" id="week-card"></div>
+  </div>
+
+  <div id="view-all">
+    <div class="all-toolbar">
+      <button class="validate-btn allval-btn" id="validate-all">✓ 전체 주차 일괄 검증</button>
+      <div class="all-hint">각 주차 행의 <b>검증</b> 버튼으로 개별 검증하거나, 일괄 검증을 누르세요.</div>
+    </div>
+    <div id="all-summary" class="all-summary"></div>
+    <div class="all-grid-wrap">
+      <table class="all-grid" id="all-grid"></table>
+    </div>
+  </div>
+
+</main>
+
+<script>
+const WEEKS=[
+  {w:'W21',dates:['5/18','5/19','5/20','5/21','5/22','5/23','5/24'],zone:'A',min:45,max:52,colors:['k','k','k','k','k','b','r'],duty:[9,9,9,9,9,0,0]},
+  {w:'W22',dates:['5/25','5/26','5/27','5/28','5/29','5/30','5/31'],zone:'B',min:40,max:48,colors:['r','k','k','k','k','b','r'],duty:[0,10,10,10,10,0,0]},
+  {w:'W23',dates:['6/1','6/2','6/3','6/4','6/5','6/6','6/7'],zone:'B',min:40,max:48,colors:['k','k','r','k','k','r','r'],duty:[10,10,0,10,10,0,0]},
+  {w:'W24',dates:['6/8','6/9','6/10','6/11','6/12','6/13','6/14'],zone:'B',min:47,max:54,colors:['k','k','k','k','k','b','r'],duty:[10,10,9,9,9,0,0]},
+  {w:'W25',dates:['6/15','6/16','6/17','6/18','6/19','6/20','6/21'],zone:'B',min:47,max:54,colors:['k','k','k','k','k','b','r'],duty:[10,10,9,9,9,0,0]},
+  {w:'W26',dates:['6/22','6/23','6/24','6/25','6/26','6/27','6/28'],zone:'B',min:47,max:54,colors:['k','k','k','k','k','b','r'],duty:[10,10,9,9,9,0,0]},
+  {w:'W27',dates:['6/29','6/30','7/1','7/2','7/3','7/4','7/5'],zone:'C',min:50,max:58,colors:['k','k','k','k','k','b','r'],duty:[10,10,10,10,10,0,0]},
+  {w:'W28',dates:['7/6','7/7','7/8','7/9','7/10','7/11','7/12'],zone:'C',min:50,max:58,colors:['k','k','k','k','k','b','r'],duty:[10,10,10,10,10,0,0]},
+  {w:'W29',dates:['7/13','7/14','7/15','7/16','7/17','7/18','7/19'],zone:'C',min:40,max:49,colors:['k','k','k','k','r','b','r'],duty:[10,10,10,10,0,0,0]},
+  {w:'W30',dates:['7/20','7/21','7/22','7/23','7/24','7/25','7/26'],zone:'C',min:50,max:58,colors:['k','k','k','k','k','b','r'],duty:[10,10,10,10,10,0,0]},
+  {w:'W31',dates:['7/27','7/28','7/29','7/30','7/31','8/1','8/2'],zone:'C',min:50,max:58,colors:['k','k','k','k','k','b','r'],duty:[10,10,10,10,10,0,0]},
+  {w:'W32',dates:['8/3','8/4','8/5','8/6','8/7','8/8','8/9'],zone:'C',min:50,max:58,colors:['k','k','k','k','k','b','r'],duty:[10,10,10,10,10,0,0]},
+  {w:'W33',dates:['8/10','8/11','8/12','8/13','8/14','8/15','8/16'],zone:'C',min:50,max:58,colors:['k','k','k','k','k','r','r'],duty:[10,10,10,10,10,0,0]},
+  {w:'W34',dates:['8/17','8/18','8/19','8/20','8/21','8/22','8/23'],zone:'B',min:40,max:48,colors:['r','k','k','k','k','b','r'],duty:[0,10,10,10,10,0,0]},
+  {w:'W35',dates:['8/24','8/25','8/26','8/27','8/28','8/29','8/30'],zone:'B',min:47,max:54,colors:['k','k','k','k','k','b','r'],duty:[10,10,9,9,9,0,0]},
+  {w:'W36',dates:['8/31','9/1','9/2','9/3','9/4','9/5','9/6'],zone:'B',min:47,max:54,colors:['k','k','k','k','k','b','r'],duty:[10,10,9,9,9,0,0]},
+  {w:'W37',dates:['9/7','9/8','9/9','9/10','9/11','9/12','9/13'],zone:'A',min:45,max:52,colors:['k','k','k','k','k','b','r'],duty:[9,9,9,9,9,0,0]},
+  {w:'W38',dates:['9/14','9/15','9/16','9/17','9/18','9/19','9/20'],zone:'A',min:45,max:52,colors:['k','k','k','k','k','b','r'],duty:[9,9,9,9,9,0,0]},
+  {w:'W39',dates:['9/21','9/22','9/23','9/24','9/25','9/26','9/27'],zone:'A',min:27,max:36,colors:['k','k','k','r','r','r','r'],duty:[9,9,9,0,0,0,0]},
+  {w:'W40',dates:['9/28','9/29','9/30','10/1','10/2','10/3','10/4'],zone:'A',min:45,max:52,colors:['k','k','k','k','k','r','r'],duty:[9,9,9,9,9,0,0]},
+  {w:'W41',dates:['10/5','10/6','10/7','10/8','10/9','10/10','10/11'],zone:'A',min:27,max:36,colors:['r','k','k','k','r','b','r'],duty:[0,9,9,9,0,0,0]},
+  {w:'W42',dates:['10/12','10/13','10/14','10/15','10/16','10/17','10/18'],zone:'A',min:45,max:52,colors:['k','k','k','k','k','b','r'],duty:[9,9,9,9,9,0,0]},
+  {w:'W43',dates:['10/19','10/20','10/21','10/22','10/23','10/24','10/25'],zone:'A',min:45,max:52,colors:['k','k','k','k','k','b','r'],duty:[9,9,9,9,9,0,0]},
+  {w:'W44',dates:['10/26','10/27','10/28','10/29','10/30','10/31','11/1'],zone:'A',min:45,max:52,colors:['k','k','k','k','k','b','r'],duty:[9,9,9,9,9,0,0]},
+  {w:'W45',dates:['11/2','11/3','11/4','11/5','11/6','11/7','11/8'],zone:'A',min:45,max:52,colors:['k','k','k','k','k','b','r'],duty:[9,9,9,9,9,0,0]},
+  {w:'W46',dates:['11/9','11/10','11/11','11/12','11/13','11/14','11/15'],zone:'A',min:45,max:52,colors:['k','k','k','k','k','k','k'],duty:[9,9,9,9,9,0,0]},
+];
+
+const DN=['월','화','수','목','금','토','일'];
+const CW=['출근','연차(전일)','연차(반일)','연차(반반일)','기타(전일)','기타(반일)'];
+const CH=['휴일','특근(전일)','특근(반일)'];
+const AUTOZERO=['휴일','연차(전일)','기타(전일)'];
+const HALF_CODES=['연차(반일)','기타(반일)'];          // 반차: 면제 4.5h, 실근 duty-4.5, 간주상한 duty-4.5
+const QUARTER_CODES=['연차(반반일)'];                  // 반반차: 면제 2h, 실근 duty-2, 간주상한 2h(고정)
+const FULL_CODES=['연차(전일)','기타(전일)'];          // 전일: 면제 duty 전부, 실근 0, 간주상한 duty
+const DEEMED_CODES=FULL_CODES.concat(HALF_CODES,QUARTER_CODES);
+// 간주 = min( max(0, duty − 실입력), 상한 ). 상한 = 그날 "면제(쉬는) 시간".
+//  · 반차   면제 4.5h 가변구조 → 상한 = duty − 4.5  (4.5h 미만 입력시 그날 의무 미달)
+//  · 반반차 면제 2h 고정      → 상한 = 2h          (실근 duty-2 미만 입력시 그날 의무 미달)
+//  · 전일   면제 duty 전부    → 상한 = duty        (실입력 0 → 간주 = duty)
+// 실입력이 duty 초과시: max(0,duty−실입력)=0 → 간주 0, 실입력 그대로.
+function deemedHours(code,duty,realH){
+  if(!DEEMED_CODES.includes(code)) return 0;
+  const d=duty||0, h=parseFloat(realH)||0;
+  let cap;
+  if(FULL_CODES.includes(code))         cap=d;                 // 전일: 상한 = duty 전부
+  else if(HALF_CODES.includes(code))    cap=Math.max(0,d-4.5); // 반차: 상한 = duty-4.5
+  else                                  cap=2;                 // 반반차: 상한 = 2h(면제분 고정)
+  return Math.min( Math.max(0, d-h), cap );
+}
+
+const ST={};
+WEEKS.forEach(wk=>{ ST[wk.w]=wk.dates.map(()=>({c:'',h:''})); });
+
+let cur=0;
+const validated=new Set();
+
+function dh(code,zone,duty){
+  if(!code||AUTOZERO.includes(code)) return 0;     // 전일연차·기타전일·휴일: 0(입력칸 비활성)
+  if(code==='연차(반일)') return 4.5;               // 반차 실근 4.5h (면제 duty-4.5는 간주 처리)
+  if(code==='기타(반일)') return 4.5;               // 기타(반일) 동일
+  if(code==='연차(반반일)') return Math.max(0,(duty||0)-2); // 반반차 실근 = duty-2 (면제 2h)
+  if(code==='특근(전일)') return 8;                 // 특근(전일): 공휴일·토·일 근무 기본 8h
+  if(code==='특근(반일)') return 4;                 // 특근(반일): 기본 4h
+  if(code==='출근') return (duty||0)>0 ? duty : (zone==='C'?10:9); // 출근: 그날 약정(duty) 디폴트
+  return zone==='C'?10:9;                           // 그 외 안전 기본값
+}
+const aTotal=data=>data.reduce((s,d)=>s+(parseFloat(d.h)||0),0);
+// Min 산정 합계 = 실근로 + 간주. 간주는 실입력(d.h) 기준으로 산정 → 그날 max(실입력,duty).
+const mTotal=(data,wk)=>data.reduce((s,d,i)=>s+(parseFloat(d.h)||0)+deemedHours(d.c,wk.duty[i],d.h),0);
+// 일별 시수 검증: 회사 정책상 9h 일괄. '출근'만 대상.
+// 특근(전일)·특근(반일)은 공휴일·토·일 근무이므로 일별 9h 기준 적용 제외.
+const DAILY_MIN=9;
+const dviol=(data,wk)=>{
+  return data.reduce((a,d,i)=>{
+    const h=parseFloat(d.h)||0;
+    if(d.c==='출근'&&h>0&&h<DAILY_MIN) a.push({i,h,mh:DAILY_MIN});
+    return a;
+  },[]);
+};
+
+function getStatus(wk){
+  const data=ST[wk.w];
+  if(!data.some(d=>d.c!=='')) return 'empty';
+  if(!validated.has(wk.w)) return 'pending';
+  const at=aTotal(data),mt=mTotal(data,wk);
+  if(at>wk.max) return 'high';
+  if(mt<wk.min) return 'low';
+  if(dviol(data,wk).length>0) return 'warn';
+  return 'ok';
+}
+
+function readInputs(){
+  const wk=WEEKS[cur];
+  const grid=document.getElementById('days-grid');
+  if(!grid) return;
+  grid.querySelectorAll('select').forEach((sel,i)=>{ ST[wk.w][i].c=sel.value; });
+  grid.querySelectorAll('input[type=number]').forEach((inp,i)=>{
+    ST[wk.w][i].h=inp.value===''?'':(parseFloat(inp.value)||0);
+  });
+}
+
+function buildTabs(){
+  const ct=document.getElementById('week-tabs');
+  ct.innerHTML='';
+  WEEKS.forEach((wk,i)=>{
+    const st=getStatus(wk);
+    const btn=document.createElement('button');
+    btn.className='wtab'+(i===cur?' active':'');
+    btn.dataset.widx=i;
+    btn.textContent=wk.w;
+    if(st!=='empty'&&st!=='pending'){
+      const dot=document.createElement('div');
+      dot.className='tdot tdot-'+st;
+      btn.appendChild(dot);
+    }
+    ct.appendChild(btn);
+  });
+  ct.children[cur]&&ct.children[cur].scrollIntoView({block:'nearest',inline:'center'});
+  document.getElementById('nav-prev').disabled=cur===0;
+  document.getElementById('nav-next').disabled=cur===WEEKS.length-1;
+}
+
+function renderCard(){
+  const wk=WEEKS[cur];
+  const data=ST[wk.w];
+  const at=aTotal(data),mt=mTotal(data,wk);
+  const avail=wk.max-at;
+  const pct=Math.min(100,(at/wk.max)*100);
+  const mh=DAILY_MIN;
+  const pfColor=at>wk.max?'#d94f4f':mt<wk.min?'#c8c5bc':'#4a9f4a';
+
+  let availCls,availHtml;
+  if(avail>0){
+    availCls='avail-box avail-positive';
+    availHtml=`<span class="avail-label">추가 입력 가능 (실근로 기준)</span><span class="avail-num">+${avail.toFixed(1)}h</span>`;
+  } else if(avail===0){
+    availCls='avail-box avail-zero';
+    availHtml=`<span class="avail-label">Max 도달 — 추가 입력 불가</span><span class="avail-num">0h</span>`;
+  } else {
+    availCls='avail-box avail-over';
+    availHtml=`<span class="avail-label">Max 초과 (실근로 기준)</span><span class="avail-num">−${Math.abs(avail).toFixed(1)}h 초과</span>`;
+  }
+
+  let daysHtml='';
+  wk.dates.forEach((date,i)=>{
+    const col=wk.colors[i];
+    const isHol=col!=='k';
+    const d=data[i];
+    const opts=isHol?CH:CW;
+    if(d.c&&!opts.includes(d.c)){d.c=opts[0];d.h=dh(opts[0],wk.zone,wk.duty[i]);}
+    const nc=col==='r'?'#c0392b':col==='b'?'#2960b8':'var(--text)';
+    const fixed=AUTOZERO.includes(d.c);
+    const hVal=(d.h===''||d.h===null||d.h===undefined)?'':(parseFloat(d.h)||0);
+    const blankOpt=`<option value=""${d.c===''?' selected':''}>— 선택 —</option>`;
+    const selOpts=blankOpt+opts.map(o=>`<option value="${o}"${d.c===o?' selected':''}>${o}</option>`).join('');
+    // 반차/반반차: 그날 의무 충족 표시 (D안 — 요일칸 강조 + 입력칸 하단 간주 보조표기)
+    const isDeemed=DEEMED_CODES.includes(d.c);
+    const realH=parseFloat(d.h)||0;
+    const deemed=deemedHours(d.c,wk.duty[i],d.h);
+    const noteHtml=(isDeemed&&deemed>0)
+      ? `<div class="deemed-note">+${deemed.toFixed(1)}h 간주<br>(의무 ${(realH+deemed).toFixed(1)}h 충족)</div>`
+      : '';
+    daysHtml+=`<div class="dcol${isHol?' hol':''}${isDeemed&&deemed>0?' fulfilled':''}">
+      <div class="dhead">
+        <div class="dname" style="color:${nc}">${DN[i]}</div>
+        <div class="ddate">${date}</div>
+      </div>
+      <div class="dbody">
+        <select>${selOpts}</select>
+        <input type="number" min="0" max="24" step="0.5" value="${hVal}" ${fixed?'disabled':''} placeholder="h">
+        ${noteHtml}
+      </div>
+    </div>`;
+  });
+
+  document.getElementById('week-card').innerHTML=`
+    <div class="wcard-head">
+      <div class="wh-left">
+        <span class="wh-title">${wk.w}</span>
+        <span class="zbadge z${wk.zone.toLowerCase()}">구간 ${wk.zone}</span>
+      </div>
+      <div class="wh-right">Min <b>${wk.min}h</b> &nbsp;·&nbsp; Max <b>${wk.max}h</b> &nbsp;·&nbsp; 출근 <b>${mh}h</b>↑/일</div>
+    </div>
+    <div class="days-grid" id="days-grid">${daysHtml}</div>
+    <div class="wcard-foot">
+      <div class="foot-top">
+        <div class="prog-wrap">
+          <div class="prog-labels"><span>실근로 0h</span><span>${wk.max}h (Max)</span></div>
+          <div class="prog-track"><div class="prog-fill" style="width:${pct}%;background:${pfColor}"></div></div>
+        </div>
+        <div class="total-box">
+          <div class="total-num">${at.toFixed(1)}h</div>
+          <div class="total-adj">${mt>at?'Min산정 '+mt.toFixed(1)+'h':''}</div>
+        </div>
+      </div>
+      <div class="${availCls}">${availHtml}</div>
+    </div>`;
+}
+
+function updateHeader(){
+  let done=0,warn=0,err=0;
+  WEEKS.forEach(wk=>{
+    const st=getStatus(wk);
+    if(st==='empty'||st==='pending') return;
+    done++;
+    if(st==='high') err++;          // 위반: Max 초과만
+    if(st==='low'||st==='warn') warn++; // 경고: Min 미달 + 일별시수 부족
+  });
+  document.getElementById('h-done').textContent=done;
+  document.getElementById('h-warn').textContent=warn;
+  document.getElementById('h-err').textContent=err;
+}
+
+function validateCurrent(){
+  readInputs();
+  const wk=WEEKS[cur];
+  const data=ST[wk.w];
+  validated.add(wk.w);
+  const rb=document.getElementById('result-box');
+  const hasAny=data.some(d=>d.c!=='');
+
+  if(!hasAny){
+    rb.className='result-box show r-warn';
+    rb.innerHTML='<div class="r-title">⚠ 미입력</div>근태코드를 입력한 후 검증해 주세요.';
+    buildTabs(); updateHeader(); return;
+  }
+
+  const at=aTotal(data),mt=mTotal(data,wk),dv=dviol(data,wk);
+  const avail=wk.max-at;
+  const mh=DAILY_MIN;
+  const issues=[];
+
+  if(at>wk.max)
+    issues.push(`<div class="r-item"><div class="r-dot"></div><div><b>Max 초과</b> — 실근로 ${at.toFixed(1)}h / 최대 ${wk.max}h · 초과 <b>${(at-wk.max).toFixed(1)}h</b> (간주시간 제외 기준)</div></div>`);
+  if(mt<wk.min){
+    const adj=mt>at?` (실근로 ${at.toFixed(1)}h + 간주 ${(mt-at).toFixed(1)}h)`:'';
+    issues.push(`<div class="r-item"><div class="r-dot"></div><div><b>Min 미달</b> — 산정 합계 ${mt.toFixed(1)}h${adj} / 최소 ${wk.min}h · 부족 <b>${(wk.min-mt).toFixed(1)}h</b></div></div>`);
+  }
+  if(dv.length>0){
+    const days=dv.map(v=>`${DN[v.i]}요일 ${v.h}h (${v.mh}h 이상 필요)`).join(', ');
+    issues.push(`<div class="r-item"><div class="r-dot"></div><div><b>일별 시수 부족</b> — ${days}</div></div>`);
+  }
+
+  if(issues.length>0){
+    rb.className='result-box show r-err';
+    rb.innerHTML=`<div class="r-title">✕ ${wk.w} 검증 결과 — 이슈 ${issues.length}건</div>`+issues.join('');
+  } else {
+    const adjNote=mt>at?` · Min산정 ${mt.toFixed(1)}h (간주 포함)`:'';
+    const availNote=avail>0?` · 추가 가능 <b>+${avail.toFixed(1)}h</b>`:'· 추가 불가 (Max 도달)';
+    rb.className='result-box show r-ok';
+    rb.innerHTML=`<div class="r-title">✓ ${wk.w} 검증 결과 — 정상</div><div class="r-item"><div class="r-dot"></div><div>실근로 ${at.toFixed(1)}h${adjNote} ${availNote}</div></div>`;
+  }
+
+  buildTabs(); updateHeader(); renderCard();
+}
+
+function render(skipRead){
+  if(!skipRead) readInputs();   // 기존 호출(nav/tab)은 인자없음 → 기존과 100% 동일
+  buildTabs();
+  renderCard();
+  updateHeader();
+  const rb=document.getElementById('result-box');
+  rb.className='result-box';
+  rb.innerHTML='';
+}
+
+document.getElementById('nav-prev').addEventListener('click',()=>{ if(cur>0){cur--;render();} });
+document.getElementById('nav-next').addEventListener('click',()=>{ if(cur<WEEKS.length-1){cur++;render();} });
+document.getElementById('week-tabs').addEventListener('click',e=>{
+  const btn=e.target.closest('.wtab');
+  if(!btn) return;
+  cur=parseInt(btn.dataset.widx);
+  render();
+});
+document.getElementById('validate-btn').addEventListener('click',validateCurrent);
+
+// ── 코드 선택 시 기본 시수 자동 세팅 (입력자는 이후 수기 수정 가능) ──
+// days-grid에 이벤트 위임. select 변경 시 해당 칸 input에 dh() 디폴트를 채우되,
+// 전일연차/기타전일/휴일(AUTOZERO)은 실근로 0 + 입력칸 비활성 유지(이중계산 방지).
+// 그 외(반차4.5·반반차2·출근/특근 zone별)는 디폴트 입력 후 활성 상태로 두어 수기수정 허용.
+document.getElementById('week-card').addEventListener('change',e=>{
+  const sel=e.target;
+  if(sel.tagName!=='SELECT') return;
+  const grid=document.getElementById('days-grid');
+  if(!grid) return;
+  const cols=Array.from(grid.querySelectorAll('.dcol'));
+  const idx=cols.findIndex(c=>c.contains(sel));
+  if(idx<0) return;
+  const wk=WEEKS[cur];
+  const code=sel.value;
+  // 디폴트 시수 산정: 빈코드=미입력(시수빈값), 전일/휴일=0(비활성), 반차=4.5, 반반차=duty-2, 출근/특근
+  ST[wk.w][idx].c=code;
+  ST[wk.w][idx].h = code==='' ? '' : dh(code,wk.zone,wk.duty[idx]);
+  // 같은 주 다른 칸 입력값 유실 방지: 현재 DOM값을 먼저 수집한 뒤 재렌더
+  grid.querySelectorAll('input[type=number]').forEach((inp,i)=>{
+    if(i!==idx) ST[wk.w][i].h=inp.value===''?'':(parseFloat(inp.value)||0);
+  });
+  grid.querySelectorAll('select').forEach((s,i)=>{ if(i!==idx) ST[wk.w][i].c=s.value; });
+  renderCard();
+});
+
+// ════════════════════════════════════════════════════════════
+// 전체 구간 뷰 (W21~W46 세로 나열, 행별 입력·검증)
+//  ※ 계산은 기존 aTotal/mTotal/dviol/getStatus/dh/deemedHours 재사용 — 신규 로직 0
+// ════════════════════════════════════════════════════════════
+let allBuilt=false;
+
+function buildAllGrid(){
+  const tb=document.getElementById('all-grid');
+  let h='<thead><tr>'
+    +'<th>구간</th><th>주차</th>'
+    +DN.map(d=>`<th>${d}</th>`).join('')
+    +'<th>Min/Max</th><th>실근로</th><th>Min산정</th><th>추가가능</th><th>상태</th><th>검증</th></tr></thead><tbody>';
+  WEEKS.forEach((wk,wi)=>{
+    h+=`<tr id="ar-${wi}">`
+      +`<td class="ag-zone z-${wk.zone}">${wk.zone}</td>`
+      +`<td class="ag-wk">${wk.w}</td>`;
+    for(let i=0;i<7;i++){
+      const col=wk.colors[i], isHol=col!=='k', opts=isHol?CH:CW;
+      const d=ST[wk.w][i];
+      if(d.c&&!opts.includes(d.c)){d.c=opts[0];d.h=dh(opts[0],wk.zone,wk.duty[i]);}
+      const fixed=AUTOZERO.includes(d.c);
+      const hVal=(d.h===''||d.h==null)?'':(parseFloat(d.h)||0);
+      const sel=`<option value=""${d.c===''?' selected':''}>—</option>`
+        +opts.map(o=>`<option value="${o}"${d.c===o?' selected':''}>${o}</option>`).join('');
+      h+=`<td class="ag-day${isHol?' hol':''}" data-wi="${wi}" data-di="${i}">`
+        +`<div class="ag-date">${wk.dates[i]}</div>`
+        +`<select>${sel}</select>`
+        +`<input type="number" min="0" max="24" step="0.5" value="${hVal}" ${fixed?'disabled':''} placeholder="h">`
+        +`<div class="ag-note"></div></td>`;
+    }
+    h+=`<td class="ag-mm">${wk.min}/${wk.max}</td>`
+      +`<td class="ag-sum" id="ar-at-${wi}">–</td>`
+      +`<td class="ag-sum" id="ar-mt-${wi}">–</td>`
+      +`<td class="ag-sum" id="ar-av-${wi}">–</td>`
+      +`<td class="ag-st" id="ar-st-${wi}">–</td>`
+      +`<td><button class="ag-valbtn" data-vwi="${wi}">검증</button></td></tr>`;
+  });
+  h+='</tbody>';
+  tb.innerHTML=h;
+  allBuilt=true;
+  WEEKS.forEach((wk,wi)=>refreshAllRow(wi,false));
+}
+
+// 한 행의 합계·상태·시각표시 갱신 (검증여부 validated 집합 기준 — 기존 getStatus 사용)
+function refreshAllRow(wi,markValidated){
+  const wk=WEEKS[wi];
+  if(markValidated) validated.add(wk.w);
+  const data=ST[wk.w];
+  const at=aTotal(data), mt=mTotal(data,wk), av=wk.max-at;
+  const st=getStatus(wk);
+  const stLabel={empty:'미입력',pending:'미검증',ok:'정상',low:'Min미달',warn:'시수부족',high:'Max초과'}[st]||st;
+  const atEl=document.getElementById('ar-at-'+wi);
+  const mtEl=document.getElementById('ar-mt-'+wi);
+  const avEl=document.getElementById('ar-av-'+wi);
+  const stEl=document.getElementById('ar-st-'+wi);
+  if(atEl) atEl.textContent=at>0?at.toFixed(1):'–';
+  if(mtEl) mtEl.textContent=mt>0?mt.toFixed(1):'–';
+  if(avEl) avEl.textContent=(at>0)?(av>=0?'+'+av.toFixed(1):av.toFixed(1)):'–';
+  if(stEl){ stEl.textContent=stLabel; stEl.className='ag-st '+st; }
+  const tr=document.getElementById('ar-'+wi);
+  if(tr){
+    tr.classList.remove('row-ok','row-low','row-warn','row-high');
+    if(st==='ok') tr.classList.add('row-ok');
+    else if(st==='low') tr.classList.add('row-low');
+    else if(st==='warn') tr.classList.add('row-warn');
+    else if(st==='high') tr.classList.add('row-high');
+  }
+  // 셀별 반차/반반차 시각표시 (D안: fulfilled 강조 + 간주 보조표기)
+  for(let i=0;i<7;i++){
+    const cell=document.querySelector(`.ag-day[data-wi="${wi}"][data-di="${i}"]`);
+    if(!cell) continue;
+    const d=data[i];
+    const isDeemed=DEEMED_CODES.includes(d.c);
+    const realH=parseFloat(d.h)||0;
+    const dm=deemedHours(d.c,wk.duty[i],d.h);
+    cell.classList.toggle('fulfilled', isDeemed&&dm>0);
+    const note=cell.querySelector('.ag-note');
+    if(note) note.textContent=(isDeemed&&dm>0)?`+${dm.toFixed(1)} 간주`:'';
+  }
+}
+
+// 전체뷰 그리드에서 현재 DOM값을 ST로 수집 (특정 주차만)
+function readAllRow(wi){
+  const wk=WEEKS[wi];
+  for(let i=0;i<7;i++){
+    const cell=document.querySelector(`.ag-day[data-wi="${wi}"][data-di="${i}"]`);
+    if(!cell) continue;
+    const sel=cell.querySelector('select'), inp=cell.querySelector('input');
+    ST[wk.w][i].c=sel.value;
+    ST[wk.w][i].h=inp.value===''?'':(parseFloat(inp.value)||0);
+  }
+}
+
+// 전체뷰: 코드 select 변경 시 자동세팅 (기존 dh 재사용, 입력칸 활성/비활성 처리)
+document.getElementById('all-grid').addEventListener('change',e=>{
+  const sel=e.target;
+  if(sel.tagName!=='SELECT') return;
+  const cell=sel.closest('.ag-day');
+  if(!cell) return;
+  const wi=+cell.dataset.wi, di=+cell.dataset.di, wk=WEEKS[wi];
+  readAllRow(wi);                         // 같은 행 다른 칸 값 먼저 수집(유실 방지)
+  const code=sel.value;
+  ST[wk.w][di].c=code;
+  ST[wk.w][di].h = code==='' ? '' : dh(code,wk.zone,wk.duty[di]); // 빈코드=미입력, 그 외 디폴트
+  // 해당 셀 input 값/활성상태 갱신
+  const inp=cell.querySelector('input');
+  const fixed=AUTOZERO.includes(code);
+  const v=ST[wk.w][di].h;
+  inp.value=(v===''||v==null)?'':(parseFloat(v)||0);
+  inp.disabled=fixed;
+  refreshAllRow(wi,false);                 // 합계·시각표시 갱신 (검증은 버튼으로만)
+});
+
+// 전체뷰: 시수 input 직접 수정 시 합계·시각표시만 갱신 (상태는 검증 전까지 pending 유지)
+document.getElementById('all-grid').addEventListener('input',e=>{
+  const inp=e.target;
+  if(inp.tagName!=='INPUT') return;
+  const cell=inp.closest('.ag-day');
+  if(!cell) return;
+  const wi=+cell.dataset.wi;
+  readAllRow(wi);
+  refreshAllRow(wi,false);
+});
+
+// 전체뷰: 행별 '검증' 버튼 → 해당 주차 검증 (validated 등록, 기존 검증 로직 재사용)
+document.getElementById('all-grid').addEventListener('click',e=>{
+  const btn=e.target.closest('.ag-valbtn');
+  if(!btn) return;
+  const wi=+btn.dataset.vwi;
+  readAllRow(wi);
+  refreshAllRow(wi,true);   // markValidated=true → getStatus가 pending 해제
+  updateHeader();
+});
+
+// 전체 일괄 검증 + 결과 요약
+document.getElementById('validate-all').addEventListener('click',()=>{
+  WEEKS.forEach((wk,wi)=>{ readAllRow(wi); });
+  let nOk=0,nWarn=0,nErr=0,nEmpty=0;
+  const issues=[];
+  WEEKS.forEach((wk,wi)=>{
+    const hasAny=ST[wk.w].some(d=>d.c!=='');
+    if(hasAny) refreshAllRow(wi,true);
+    else { refreshAllRow(wi,false); nEmpty++; return; }
+    const st=getStatus(wk);
+    const data=ST[wk.w], at=aTotal(data), mt=mTotal(data,wk), dv=dviol(data,wk);
+    if(st==='ok'){ nOk++; }
+    else if(st==='high'){
+      nErr++;
+      issues.push(`<span class="si-week">${wk.w}</span> <b>위반</b> — 실근로 ${at.toFixed(1)}h가 Max ${wk.max}h 초과 (+${(at-wk.max).toFixed(1)}h)`);
+    } else if(st==='low'){
+      nWarn++;
+      issues.push(`<span class="si-week">${wk.w}</span> <b>경고</b> — Min산정 ${mt.toFixed(1)}h가 최소 ${wk.min}h 미달 (−${(wk.min-mt).toFixed(1)}h)`);
+    } else if(st==='warn'){
+      nWarn++;
+      const days=dv.map(v=>`${DN[v.i]} ${v.h}h`).join(', ');
+      issues.push(`<span class="si-week">${wk.w}</span> <b>경고</b> — 일별 9h 미달: ${days}`);
+    }
+  });
+  updateHeader();
+  const box=document.getElementById('all-summary');
+  let html='<div class="sum-head">'
+    +`<div class="sum-stat sum-ok"><b>${nOk}</b><span class="sum-label">주 정상</span></div>`
+    +`<div class="sum-stat sum-warn"><b>${nWarn}</b><span class="sum-label">주 경고</span></div>`
+    +`<div class="sum-stat sum-err"><b>${nErr}</b><span class="sum-label">주 위반</span></div>`
+    +`<div class="sum-stat"><span class="sum-label">미입력 ${nEmpty}주 · 검증대상 ${26-nEmpty}주</span></div>`
+    +'</div>';
+  if(issues.length>0){
+    html+='<div class="sum-issues"><b>조정이 필요한 주차 ('+issues.length+'건)</b><br>'
+      +issues.map(s=>'· '+s).join('<br>')+'</div>';
+  } else if(26-nEmpty>0){
+    html+='<div class="sum-allok">✓ 검증한 '+(26-nEmpty)+'개 주차 모두 정상입니다 — Min/Max·일별시수 이슈 없음</div>';
+  }
+  box.innerHTML=html;
+  box.classList.add('show');
+});
+
+// ── 뷰 전환 ──
+let curView='all';
+function switchView(v){
+  curView=v;
+  document.getElementById('vt-all').classList.toggle('active',v==='all');
+  document.getElementById('vt-week').classList.toggle('active',v==='week');
+  document.getElementById('view-all').style.display = v==='all'?'':'none';
+  document.getElementById('view-week').style.display = v==='week'?'':'none';
+  document.getElementById('week-view-body').style.display = v==='week'?'':'none';
+  // 전체 구간 뷰는 표가 넓어 노트북 화면폭을 충분히 활용 (주차별은 기존 1000px 유지)
+  document.querySelector('.main').classList.toggle('main-wide', v==='all');
+  if(v==='all'){
+    if(!allBuilt) buildAllGrid();
+    else WEEKS.forEach((wk,wi)=>refreshAllRow(wi,false));
+  } else {
+    render(true);   // 읽기 스킵 — 전체뷰에서 입력한 ST를 days-grid 빈값으로 덮어쓰지 않음
+  }
+}
+document.getElementById('vt-all').addEventListener('click',()=>switchView('all'));
+document.getElementById('vt-week').addEventListener('click',()=>switchView('week'));
+
+// 초기화: 그리드 빌드 → 전체뷰로 시작 (render()는 switchView 경유로만 호출)
+buildAllGrid();
+switchView('all');
+</script>
+</body>
+</html>
